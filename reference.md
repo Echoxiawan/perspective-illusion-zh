@@ -2,6 +2,12 @@
 
 在 SKILL.md 基础风格之上的可选层。`templates/scramble_night.html` 里这些全都有现成的实现。
 
+- **城市运镜与抖音卡点节奏**（3s 钩子、2:1 穿插、前景视差与模板）：见 [city-cinematography.md](city-cinematography.md)。
+- **写实黑位雨夜电影级管线**（纯黑位、写实内景窗、湿滑沥青拉丝反光、长曝光车灯光轨、闪电与 0 硬切全域零黑屏一镜到底）：见 [photoreal-rain-night.md](photoreal-rain-night.md)。
+- **全城多地标一镜到底巡游与「快飞急刹」动态模糊运镜**（6–9 大地标疏密冷暖交替、统一 HDR→sRGB 动态模糊管线防黑屏与 `ffmpeg signalstats` 定量门禁）：见 [city-tour-cinematography.md](city-tour-cinematography.md)。
+- **3D 建模工艺与独立视觉批评闭环**（靶图定标、米制尺寸先行、五层结构推演、反塑料感自检与 10 分制批评家闭环）：见 [craft-and-critic-loop.md](craft-and-critic-loop.md)。
+- **5 规格极简安全封面与三平台零敏感词发布文案**（含抖音评论区置顶与实时热标检索）：见 [publish-kit.md](publish-kit.md)。
+
 ## 匹配一段参考视频
 
 - 在每个机位抽帧，逐个机位从帧里反解：

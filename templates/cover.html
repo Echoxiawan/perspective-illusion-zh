@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>perspective-illusion 城市视错觉电影海报封面引擎</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #03050a;
+      font-family: "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #cover-root {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #03050a;
+    }
+
+    /* 主画面层：全出血高清 3D 城市场景，保留最大视野与湿滑倒影质感 */
+    #bg-wrap {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      overflow: hidden;
+    }
+    #bg-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 45%;
+      transform-origin: center center;
+      display: block;
+    }
+
+    /* 视错觉对比分屏层（仅 illusion_split 主题启用：左/上扁平立面 vs 右/下3D炸开） */
+    #compare-wrap {
+      display: none;
+      position: absolute;
+      z-index: 2;
+      overflow: hidden;
+    }
+    #compare-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 48%;
+      display: block;
+    }
+    #split-divider {
+      display: none;
+      position: absolute;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .split-tag {
+      display: none;
+      position: absolute;
+      z-index: 4;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      background: rgba(4, 8, 16, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #f8fafc;
+      backdrop-filter: blur(8px);
+    }
+
+    /* 柔和电影暗部托底渐变：绝不硬切死黑挡住核心地标与倒影，仅让文字刀刻般锐利 */
+    #scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    /* 极细腻电影细边框饰线 */
+    #frame-line {
+      position: absolute;
+      inset: 28px;
+      z-index: 6;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      pointer-events: none;
+    }
+
+    /* 文字内容层 */
+    #content {
+      position: absolute;
+      inset: 0;
+      z-index: 7;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 54px 58px 56px 58px;
+    }
+
+    /* 顶部极简电影眉标 */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .series-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 22px;
+      border-radius: 999px;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 0.10em;
+      background: rgba(5, 10, 20, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      color: rgba(248, 250, 252, 0.96);
+      backdrop-filter: blur(10px);
+    }
+    .series-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: 0 0 12px currentColor;
+    }
+    .issue-tag {
+      font-size: 23px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      padding: 9px 20px;
+      border-radius: 999px;
+      background: rgba(5, 10, 20, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: rgba(226, 232, 240, 0.92);
+      backdrop-filter: blur(10px);
+    }
+
+    /* 底部电影片名区 */
+    .hero-block {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 14px;
+    }
+    .stat-pill {
+      display: none;
+      padding: 9px 20px;
+      border-radius: 999px;
+      font-size: 25px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      background: rgba(6, 12, 24, 0.76);
+      border: 1.5px solid rgba(251, 191, 36, 0.72);
+      color: #fde68a;
+      backdrop-filter: blur(10px);
+    }
+    .kicker {
+      display: none;
+      font-size: 25px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.95);
+    }
+    .main-title {
+      font-size: 104px;
+      font-weight: 900;
+      line-height: 1.12;
+      letter-spacing: -0.015em;
+      color: #ffffff;
+      word-break: keep-all;
+      text-shadow: 0 10px 38px rgba(0, 0, 0, 0.96), 0 2px 10px rgba(0, 0, 0, 0.92);
+    }
+    .sub-hook {
+      font-size: 33px;
+      font-weight: 600;
+      line-height: 1.38;
+      letter-spacing: 0.03em;
+      color: rgba(235, 240, 248, 0.94);
+      text-shadow: 0 6px 24px rgba(0, 0, 0, 0.98);
+      max-width: 96%;
+    }
+    .bottom-line {
+      margin-top: 4px;
+      width: 116px;
+      height: 5px;
+      border-radius: 3px;
+    }
+
+    /* ==================== 主题 1：city_cinema（城市雨夜全出血电影海报 · 主力首选） ==================== */
+    .theme-city_cinema #scrim {
+      background: linear-gradient(
+        180deg,
+        rgba(2, 5, 12, 0.68) 0%,
+        rgba(2, 5, 12, 0.18) 14%,
+        rgba(2, 5, 12, 0.00) 26%,
+        rgba(2, 5, 12, 0.00) 54%,
+        rgba(2, 5, 12, 0.56) 70%,
+        rgba(2, 5, 12, 0.90) 85%,
+        rgba(2, 5, 12, 0.96) 100%
+      );
+    }
+
+    /* ==================== 主题 2：illusion_split（2D扁平 → 3D炸开 视错觉对比封面 · 爆款核武器） ==================== */
+    .theme-illusion_split #compare-wrap {
+      display: block;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 45%;
+    }
+    .theme-illusion_split #bg-wrap {
+      top: 45%;
+      left: 0;
+      right: 0;
+      bottom: 0;
+    }
+    .theme-illusion_split #split-divider {
+      display: block;
+      top: calc(45% - 2px);
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, rgba(96, 165, 250, 0.2), #fde68a 50%, rgba(96, 165, 250, 0.2));
+      box-shadow: 0 0 22px rgba(251, 191, 36, 0.85);
+    }
+    .theme-illusion_split .split-tag {
+      display: inline-block;
+    }
+    .theme-illusion_split #tag-before {
+      top: calc(45% - 62px);
+      left: 56px;
+      border-color: rgba(147, 197, 253, 0.72);
+      color: #dbeafe;
+    }
+    .theme-illusion_split #tag-after {
+      top: calc(45% + 18px);
+      left: 56px;
+      border-color: rgba(251, 191, 36, 0.82);
+      color: #fef08a;
+    }
+    .theme-illusion_split #scrim {
+      background: linear-gradient(
+        180deg,
+        rgba(2, 5, 12, 0.62) 0%,
+        rgba(2, 5, 12, 0.04) 15%,
+        rgba(2, 5, 12, 0.00) 64%,
+        rgba(2, 5, 12, 0.72) 77%,
+        rgba(2, 5, 12, 0.94) 90%,
+        rgba(2, 5, 12, 0.98) 100%
+      );
+    }
+
+    /* ==================== 主题 3：night_minimal（极简暗夜影展风 · 适合大字聚焦） ==================== */
+    .theme-night_minimal #scrim {
+      background:
+        radial-gradient(ellipse at 50% 42%, rgba(2, 5, 12, 0.0) 38%, rgba(2, 5, 12, 0.72) 100%),
+        linear-gradient(180deg, rgba(2, 5, 12, 0.72) 0%, rgba(2, 5, 12, 0.0) 20%, rgba(2, 5, 12, 0.0) 58%, rgba(2, 5, 12, 0.92) 86%, rgba(2, 5, 12, 0.98) 100%);
+    }
+    .theme-night_minimal .main-title {
+      font-family: "Songti SC", "STSong", "PingFang SC", serif;
+      letter-spacing: 0.04em;
+    }
+
+    /* ==================== 五大主流平台画幅精准自适应微调 ==================== */
+    /* 1. 9:16 抖音/快手全屏竖版（1080×1920）：上下避开平台 UI，主体视觉居中饱满 */
+    .aspect-9x16 #frame-line { inset: 32px; }
+    .aspect-9x16 #content { padding: 112px 62px 210px 62px; }
+    .aspect-9x16 .main-title { font-size: 112px; line-height: 1.13; }
+    .aspect-9x16 .sub-hook { font-size: 35px; max-width: 96%; }
+    .aspect-9x16 .stat-pill { font-size: 27px; padding: 10px 22px; }
+    .aspect-9x16 .series-pill { font-size: 26px; }
+    .aspect-9x16 .issue-tag { font-size: 25px; }
+    .aspect-9x16.theme-city_cinema #scrim {
+      background: linear-gradient(
+        180deg,
+        rgba(2, 5, 12, 0.78) 0%,
+        rgba(2, 5, 12, 0.24) 16%,
+        rgba(2, 5, 12, 0.00) 28%,
+        rgba(2, 5, 12, 0.00) 56%,
+        rgba(2, 5, 12, 0.62) 70%,
+        rgba(2, 5, 12, 0.92) 82%,
+        rgba(2, 5, 12, 0.98) 100%
+      );
+    }
+
+    /* 2. 4:3 微信视频号横版（1440×1080） */
+    .aspect-4x3 #frame-line { inset: 24px; }
+    .aspect-4x3 #content { padding: 44px 56px 46px 56px; }
+    .aspect-4x3 .main-title { font-size: 88px; }
+    .aspect-4x3 .sub-hook { font-size: 30px; }
+    .aspect-4x3 .stat-pill { font-size: 23px; padding: 8px 18px; }
+    .aspect-4x3 .series-pill { font-size: 22px; }
+    .aspect-4x3 .issue-tag { font-size: 21px; }
+
+    /* 3. 1:1 朋友圈/方形卡片封面（1080×1080） */
+    .aspect-1x1 #frame-line { inset: 24px; }
+    .aspect-1x1 #content { padding: 44px 48px 46px 48px; }
+    .aspect-1x1 .main-title { font-size: 86px; line-height: 1.12; }
+    .aspect-1x1 .sub-hook { font-size: 28px; max-width: 98%; }
+    .aspect-1x1 .stat-pill { font-size: 22px; padding: 7px 16px; }
+    .aspect-1x1 .series-pill { font-size: 21px; padding: 8px 18px; }
+    .aspect-1x1 .issue-tag { font-size: 20px; padding: 7px 16px; }
+
+    /* 4. 16:9 B站 / YouTube 横屏宽银幕（1920×1080）：左侧电影压暗排版，右侧完整展示城市夜景 */
+    .aspect-16x9 #frame-line { inset: 26px; }
+    .aspect-16x9 #content { padding: 46px 68px 54px 68px; }
+    .aspect-16x9 .main-title { font-size: 98px; }
+    .aspect-16x9 .sub-hook { font-size: 32px; max-width: 72%; }
+    .aspect-16x9.theme-city_cinema #scrim {
+      background:
+        linear-gradient(90deg, rgba(2, 5, 12, 0.76) 0%, rgba(2, 5, 12, 0.34) 38%, rgba(2, 5, 12, 0.0) 64%),
+        linear-gradient(180deg, rgba(2, 5, 12, 0.56) 0%, rgba(2, 5, 12, 0.0) 18%, rgba(2, 5, 12, 0.0) 58%, rgba(2, 5, 12, 0.88) 88%, rgba(2, 5, 12, 0.95) 100%);
+    }
+    /* 16:9 下 illusion_split 改为左右分屏（左扁平立面 vs 右3D炸开） */
+    .aspect-16x9.theme-illusion_split #compare-wrap {
+      top: 0; bottom: 0; left: 0; right: auto; width: 48%; height: 100%;
+    }
+    .aspect-16x9.theme-illusion_split #bg-wrap {
+      top: 0; bottom: 0; left: 48%; right: 0;
+    }
+    .aspect-16x9.theme-illusion_split #split-divider {
+      top: 0; bottom: 0; left: calc(48% - 2px); right: auto; width: 4px; height: 100%;
+      background: linear-gradient(180deg, rgba(96, 165, 250, 0.2), #fde68a 50%, rgba(96, 165, 250, 0.2));
+    }
+    .aspect-16x9.theme-illusion_split #tag-before { top: 118px; left: 68px; }
+    .aspect-16x9.theme-illusion_split #tag-after  { top: 118px; left: calc(48% + 28px); }
+  </style>
+</head>
+<body>
+  <div id="cover-root">
+    <div id="bg-wrap"><img id="bg-img" alt="主场景画面" /></div>
+    <div id="compare-wrap"><img id="compare-img" alt="扁平对照画面" /></div>
+    <div id="split-divider"></div>
+    <div class="split-tag" id="tag-before">01 · 超长焦 2D 扁平立面</div>
+    <div class="split-tag" id="tag-after">02 · 滑动变焦 3D 纵深炸开</div>
+    <div id="scrim"></div>
+    <div id="frame-line"></div>
+    <div id="content">
+      <div class="top-bar">
+        <div class="series-pill" id="series-pill">
+          <span class="series-dot" id="series-dot"></span>
+          <span id="series-badge"></span>
+        </div>
+        <div class="issue-tag" id="issue-tag"></div>
+      </div>
+
+      <div class="hero-block">
+        <div class="stat-pill" id="stat-pill"></div>
+        <div class="kicker" id="kicker"></div>
+        <div class="main-title" id="main-title"></div>
+        <div class="sub-hook" id="sub-hook"></div>
+        <div class="bottom-line" id="bottom-line"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.RENDER_COVER = function (opts) {
+      const theme = opts.theme || 'city_cinema';
+      const aspect = opts.aspect || '3x4';
+      const accent = opts.accent || '#FBBF24';
+      document.body.className = 'theme-' + theme + ' aspect-' + aspect;
+
+      const bg = document.getElementById('bg-img');
+      if (opts.frameUri) bg.src = opts.frameUri;
+      if (opts.objectPosition) bg.style.objectPosition = opts.objectPosition;
+
+      const bgScale = Number(opts.bgScale || 1);
+      const bgOffsetY = Number(opts.bgOffsetY || 0);
+      if (bgScale !== 1 || bgOffsetY !== 0) {
+        bg.style.transform = `translateY(${bgOffsetY}px) scale(${bgScale})`;
+      }
+
+      // 视错觉对比分屏副图
+      const cmp = document.getElementById('compare-img');
+      if (opts.compareUri) cmp.src = opts.compareUri;
+      if (opts.comparePosition) cmp.style.objectPosition = opts.comparePosition;
+      if (opts.beforeLabel) document.getElementById('tag-before').textContent = opts.beforeLabel;
+      if (opts.afterLabel) document.getElementById('tag-after').textContent = opts.afterLabel;
+
+      const setOrHide = (id, text, display = 'block') => {
+        const el = document.getElementById(id);
+        const s = String(text || '').trim();
+        if (s) { el.textContent = s; el.style.display = display; }
+        else { el.style.display = 'none'; }
+      };
+
+      const seriesText = String(opts.seriesBadge || '').trim();
+      const pillEl = document.getElementById('series-pill');
+      if (seriesText) {
+        document.getElementById('series-badge').textContent = seriesText;
+        pillEl.style.display = 'inline-flex';
+      } else {
+        pillEl.style.display = 'none';
+      }
+
+      setOrHide('issue-tag', opts.issueTag, 'inline-block');
+      setOrHide('stat-pill', opts.statPill, 'inline-block');
+      setOrHide('kicker', opts.kicker, 'block');
+      setOrHide('sub-hook', opts.subline, 'block');
+
+      document.getElementById('series-dot').style.background = accent;
+      document.getElementById('series-dot').style.color = accent;
+      document.getElementById('bottom-line').style.background = accent;
+      document.getElementById('kicker').style.color = accent;
+
+      const rawTitle = String(opts.headline || '');
+      const escaped = rawTitle
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const formatted = escaped
+        .replace(/\{([^}]+)\}/g, `<span class="hl" style="color:${accent}">$1</span>`)
+        .replace(/\n/g, '<br/>');
+      const titleEl = document.getElementById('main-title');
+      titleEl.innerHTML = formatted;
+
+      if (opts.titleSize) titleEl.style.fontSize = opts.titleSize + 'px';
+    };
+  </script>
+</body>
+</html>

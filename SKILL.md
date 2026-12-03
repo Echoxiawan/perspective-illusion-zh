@@ -21,6 +21,10 @@ node render_fast.mjs scene.html preview.mp4 --preview            # 整条循环�
 node render_fast.mjs scene.html final.mp4                        # 正式画质，10 秒约 30 分钟
 python3 ~/simcraft/skills/video/vox-explainer/scripts/motion_check.py final.mp4
 python3 ~/simcraft/skills/video/perspective-illusion/scripts/blink_map.py ffmpeg final.mp4 blink.png
+# 下载并逐帧拆解任意平台参考视频（支持抖音/小红书/B站等分享口令或链接，输出 12 帧分镜图与前 15s 逐秒钩子拼图）：
+python3 scripts/video_downloader.py "<分享口令或链接>" --out-dir ./ref-analysis --analyze
+# 一键生成 5 个全平台规格电影海报封面（9:16 抖音 / 3:4 小红书 / 16:9 横屏 / 4:3 视频号 / 1:1 朋友圈）：
+python3 scripts/render_cover.py --image stills/hero.png --out-dir ./covers --aspects 9x16,3x4,16x9,4x3,1x1
 ```
 
 所有修改都在静帧和预览上做。只有预览通过了，才渲正式画质。如果 ffmpeg 不在 PATH 里，设置 `$FFMPEG`。
@@ -142,11 +146,24 @@ python3 ~/simcraft/skills/video/perspective-illusion/scripts/blink_map.py ffmpeg
 
 **循环结构。** 平面，然后一个深景机位，然后一个角落机位（先扁后立体），回到平面（在这里换位），一个高位斜俯，另一个角落机位，一个低机位，再回到平面。循环结束在它开始的那个机位上。
 
+> **全域零黑屏与首帧铁律（最高红线，全模式通用）**：
+> 1. **首帧 `0.0s` 绝对禁止黑屏、禁止黑场淡入、禁止失焦/散景模糊（`blur = 0`）**：第一帧必须是刀刻般锐利、霓虹/地标满框的高能画面。
+> 2. **全片中间任意转场绝对禁止黑屏、暗场淡入淡出、Gamma 丢失暗化或穿楼黑帧！** 无论停驻还是高速动态模糊飞跃，必须全程保持**单一统一的线性 HDR → ToneMapping → sRGB 色彩管线**（严禁 `subSamples===1` 与 `subSamples>1` 走不同管线导致飞跃瞬间丢 sRGB 变黑屏！）。
+> 3. **预览定量门禁（一票否决）**：渲染最终成片前，必须对 `preview.mp4` 跑 `ffmpeg signalstats` 亮度扫描——**全片任何时刻不得出现 `YAVG < 10` 黑帧，且相邻 0.3s 内不得出现亮度断崖暴跌 `> 45%`**；不通过严禁渲终片！
+
 **时间。** 所有参数都过一条单调三次曲线（Fritsch-Carlson），在关键时间点之间插值，所以速度从不跳变。`W` 和 `fov` 在对数空间插值。加一点点"漂移"机位（`W` × 0.96），让停顿是呼吸着的、而不是冻住的。10 秒感觉顺滑，7 秒感觉赶。改总时长就整体缩放关键时间，不要重写。
 
 **只在扁平时作弊。** 只在平面停顿期间改 `lay`。相机在纵深里动的同时物体也在动，戏法就露馅了。
 
 第一个角落机位应该转去主角物体（车、招牌）**没有**遮挡的那一侧，这样揭示出来的才是新东西。
+
+### 扩展电影级模式与全流程规范（按需路由）
+
+- **城市运镜与抖音节奏模式**：制作城市宣传/抖音卡点向时，阅读并应用 [city-cinematography.md](city-cinematography.md)（3s 强钩子、穿梭与特写 2:1 穿插、蓝调/黄金时刻影调与三套成熟模板）。
+- **写实黑位雨夜电影级管线（画面风格统一标杆）**：当用户要求**照片级/写实电影质感、暗夜高对比、写实内景玻璃幕墙、湿滑沥青凹凸反光、车灯长曝光拉丝光轨、云端闪电与 0 硬切一镜到底**（而非扁平卡通描边）时，**必须优先阅读并执行 [photoreal-rain-night.md](photoreal-rain-night.md)**！
+- **全城多地标一镜到底取景与「快飞急刹」运镜模式（AlphaStar 巡游范式 × 写实画风）**：当用户希望在 25–30 秒内用 **0 硬切一镜到底串游一座城市的 6–9 大标志性地标**（采用「0.0s 锐利头号地标开场 → 1.8s 急刹微环绕赏景 ⇄ 0.9s 高速动态模糊飞跃转场 → 高低疏密冷暖交替 → 俯冲复位闭环」），保持写实雨夜画面风格的同时套用此取景与运镜逻辑，**必须阅读并执行 [city-tour-cinematography.md](city-tour-cinematography.md)**！
+- **3D 建模工艺与独立视觉批评闭环（画质跃迁引擎）**：制作新城市/复杂地标或高画质要求作品时，必须阅读并执行 [craft-and-critic-loop.md](craft-and-critic-loop.md)——先定目标靶图 → 先量化米制尺寸与五层结构推演再写几何代码 → 渲染静图后派独立视觉批评 Subagent 按 10 分制逐像素找茬闭环打磨（停滞 2 轮即做架构重构，达 `>= 8.0` 分再交用户终审）。
+- **5 规格封面与三平台防限流发布文案**：成片交付后需要输出 5 个平台规格极简封面（`9:16` / `3:4` / `16:9` / `4:3` / `1:1`）及抖音（含评论区置顶）/小红书/微信视频号零敏感词文案与实时热标时，阅读并执行 [publish-kit.md](publish-kit.md)。
 
 ## 第三步：画面长相
 
